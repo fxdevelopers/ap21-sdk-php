@@ -23,6 +23,7 @@ class Ap21SDK
         'Person',
         'Product',
         'ProductColourReference',
+        'ProductNote',
         'Reference',
         'ReferenceType',
         'Size',

@@ -240,31 +240,29 @@ class Product extends HTTPXMLResource
         $productId = (int) $product->Id;
         Log::debug(sprintf("%s->%s|%s|%s", __METHOD__, $productId, (string) $product->Code, (string) $product->Name));
 
-        $references = [];
-        if (isset($product->References)) {
-            foreach ($product->References->children() as $reference) {
-                $rTypeId = (int) $reference->ReferenceTypeId;
-                $rIdRaw  = trim((string) $reference->Id);
-                if ($rIdRaw === '') {
-                    // skip empty <Id/> entries
-                    continue;
-                }
-                $references[$rTypeId] = [
-                    'type_id' => $rTypeId,
-                    'id'      => (int) $rIdRaw,
-                ];
-            }
-        }
+        $references = $this->processReferences($product->References ?? null);
 
         // process parent custom data
         $pCustomData = $this->processCustomData($product->CustomData ?? null);
 
         $children = [];
+        // one entry per colour of the product, with the colour's OWN references — AP21 sends those only when the
+        // request asks for them: get(['clrRefs' => 'true']) (no payload version needed). Without it: [].
+        $colours = [];
         if (isset($product->Clrs)) {
             foreach ($product->Clrs->children() as $colour) {
                 $cCode = (string) $colour->Code;
                 $cName = (string) $colour->Name;
                 $cCustomData = $this->processCustomData($colour->CustomData ?? null);
+                $colours[$cCode] = [
+                    'id'         => (int) $colour->Id,
+                    'code'       => $cCode,
+                    'name'       => $cName,
+                    'type_code'  => (string) $colour->TypeCode,
+                    'type_name'  => (string) $colour->TypeName,
+                    'sequence'   => (int) $colour->Sequence,
+                    'references' => $this->processReferences($colour->References ?? null),
+                ];
 
                 foreach ($colour->SKUs->children() as $sku) {
                     if (!isset($children[$cCode])) {
@@ -304,8 +302,36 @@ class Product extends HTTPXMLResource
             // references
             'references'        => $references,
             'children'          => $children,
+            'colours'           => $colours,
             'customData'        => $pCustomData
         ];
+    }
+
+    /**
+     * A <References> block (of the product, or of one of its colours) as [reference type id => [type_id, id]];
+     * a type with an empty <Id/> — the product has no value for it — is left out.
+     *
+     * @return array<int, array{type_id: int, id: int}>
+     */
+    protected function processReferences(?SimpleXMLElement $block): array
+    {
+        $references = [];
+        if ($block === null) {
+            return $references;
+        }
+        foreach ($block->children() as $reference) {
+            $rTypeId = (int) $reference->ReferenceTypeId;
+            $rIdRaw  = trim((string) $reference->Id);
+            if ($rIdRaw === '') {
+                continue;
+            }
+            $references[$rTypeId] = [
+                'type_id' => $rTypeId,
+                'id'      => (int) $rIdRaw,
+            ];
+        }
+
+        return $references;
     }
 
     /**

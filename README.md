@@ -111,6 +111,7 @@ $styles = $ap21->Freestock()->get();
 | `Person` | Customer / person records |
 | `Product` | Products |
 | `ProductColourReference` | Product colour references |
+| `ProductNote` | The notes of one product (`ProductNote($productId)->get()`; keyed by note type code, each with the HTML `note` and its plain `text`) |
 | `Reference` | References |
 | `ReferenceType` | Reference types |
 | `Size` | Size definitions |
