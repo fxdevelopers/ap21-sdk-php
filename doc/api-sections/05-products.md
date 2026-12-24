@@ -144,3 +144,29 @@ SDK Class: `lib/Product/CustomDataTemplate.php`
 - `GET /ProductColourNotes/{id}/?countryCode={cc}` - Product colour notes
 - `GET /Products/{id}/YouMightLikeProducts/?countryCode={cc}` - Related products
 - `GET /Products/{id}/UpdateTimeStamp/?countryCode={cc}` - Just the timestamp
+
+## Colour references (`clrRefs=true`)
+
+`GET /Products/{id}?countryCode={cc}&clrRefs=true` (also on the collection call) adds a `<References>` block to
+every `<Clr>`, in the shape of the product's own. No payload version is needed and the flag's case does not matter.
+
+```php
+$product = $ap21->Product($id)->get(['clrRefs' => 'true']);
+$product['colours']['001']['references']; // [1601 => ['type_id' => 1601, 'id' => 26489], …]
+```
+
+`colours` is always returned (colour code => id, code, name, type_code, type_name, sequence, references);
+`references` is `[]` when the flag was not sent, and a type with an empty `<Id/>` is left out.
+
+## Product notes
+
+`GET /ProductNotes/{productId}?countryCode={cc}` — answered ONLY with a payload version (`Accept: version_2.0` or
+`version_4.0`); without it AP21 returns 404 with an empty body. `ProductNote` sends the header itself.
+
+```php
+$notes = $ap21->ProductNote($productId)->get();
+$notes['Long_Desc']; // ['code' => 'Long_Desc', 'name' => 'Long Description', 'note' => '<!DOCTYPE html …', 'text' => '…']
+```
+
+The reply is `<ProductNoteTypes>` with one `<ProductNoteType>` (Code, Name, Note) per note the product has; each
+Note is a whole XHTML document, `text` is its body as plain text. A product with no notes returns `[]`.

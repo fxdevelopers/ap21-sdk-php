@@ -154,7 +154,9 @@ class HttpRequestXml extends HttpRequest
     protected static function processResponse($response)
     {
         // parse xml
-        if (!$xml = simplexml_load_string($response, "SimpleXMLElement", LIBXML_NOERROR |  LIBXML_ERR_NONE)) {
+        // === false, never !$xml: an element with no children (an empty list — <ProductNoteTypes/>) is falsy
+        $xml = simplexml_load_string($response, "SimpleXMLElement", LIBXML_NOERROR |  LIBXML_ERR_NONE);
+        if ($xml === false) {
             throw new \Exception("invalid xml!");
         }
 
@@ -162,10 +164,12 @@ class HttpRequestXml extends HttpRequest
         // @var $dom DOMDocument
         $dom = new \DOMDocument;
         $dom->loadXML($response);
+        // An error page is a document whose ROOT is <html>. The reply's text is not searched for "DOCTYPE html":
+        // a product note is itself a whole XHTML document inside <Note>, and is no error.
         if (
-            get_class($dom) == "DOMDocument"
+            $dom->documentElement !== null
             &&
-            preg_match("/DOCTYPE html/", $dom->saveHTML())
+            strcasecmp($dom->documentElement->nodeName, 'html') === 0
         ) {
             Log::debug(__METHOD__, ["html", $dom->saveHTML()]);
             $title = self::innerHTML($dom->getElementsByTagName('title')[0]);
